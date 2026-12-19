@@ -6,12 +6,119 @@ Video:  FaceTracker.update + detect_plates -> apply_filters
 
 from pathlib import Path
 
-from common import FilterParams, Image
+import cv2
+
+from common import Detection, FilterParams, Image
+from face import detect_faces
+from filters import apply_filters
+from plate import detect_plates
+from tracking import FaceTracker
 
 
-def process_image(image: Image, params: FilterParams) -> Image:
-    raise NotImplementedError
+def process_image(image: Image, params: FilterParams) -> tuple[Image, dict]:
+    faces, face_ready = _safe_faces(image)
+    plates = detect_plates(image)
+    result = apply_filters(image, faces + plates, params)
+    return result, _meta(faces, plates, face_ready, track_ready=False)
 
 
-def process_video(src: Path, dst: Path, params: FilterParams) -> Path:
-    raise NotImplementedError
+def process_video(src: Path, dst: Path, params: FilterParams, on_frame=None) -> dict:
+    cap = cv2.VideoCapture(str(src))
+    if not cap.isOpened():
+        raise RuntimeError("Video açılamadı.")
+
+    fps = cap.get(cv2.CAP_PROP_FPS) or 25
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    # mp4 yazıcı tek sayılı boyutta kare kesebiliyor
+    width -= width % 2
+    height -= height % 2
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    writer = cv2.VideoWriter(
+        str(dst),
+        cv2.VideoWriter_fourcc(*"mp4v"),
+        fps,
+        (width, height),
+    )
+
+    tracker = FaceTracker()
+    index = 0
+    face_ready = True
+    track_ready = True
+    max_faces = 0
+    max_plates = 0
+    last_faces: list[Detection] = []
+    last_plates: list[Detection] = []
+
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+
+        frame = frame[:height, :width]
+        faces, face_ready, track_ready = _safe_track(tracker, frame)
+        plates = detect_plates(frame)
+        result = apply_filters(frame, faces + plates, params)
+        writer.write(result)
+
+        max_faces = max(max_faces, len(faces))
+        max_plates = max(max_plates, len(plates))
+        last_faces, last_plates = faces, plates
+
+        index += 1
+        if on_frame is not None:
+            on_frame(result, index, total)
+
+    cap.release()
+    writer.release()
+
+    meta = _meta(last_faces, last_plates, face_ready, track_ready)
+    meta["face_count"] = max_faces
+    meta["plate_count"] = max_plates
+    meta["frames"] = index
+    return meta
+
+
+def _safe_faces(image: Image) -> tuple[list[Detection], bool]:
+    # Kişi 1 henüz yazmadıysa yüz listesi boş kalır, plaka yine sansürlenir
+    try:
+        return detect_faces(image), True
+    except NotImplementedError:
+        return [], False
+
+
+def _safe_track(tracker: FaceTracker, frame: Image) -> tuple[list[Detection], bool, bool]:
+    faces, face_ready = _safe_faces(frame)
+    try:
+        return tracker.update(frame, faces), face_ready, True
+    except NotImplementedError:
+        return faces, face_ready, False
+
+
+def _meta(
+    faces: list[Detection],
+    plates: list[Detection],
+    face_ready: bool,
+    track_ready: bool,
+) -> dict:
+    boxes = [_box_dict(b) for b in faces + plates]
+    return {
+        "face_count": len(faces),
+        "plate_count": len(plates),
+        "face_ready": face_ready,
+        "track_ready": track_ready,
+        "detections": boxes,
+    }
+
+
+def _box_dict(box: Detection) -> dict:
+    return {
+        "x": box.x,
+        "y": box.y,
+        "w": box.w,
+        "h": box.h,
+        "score": round(float(box.score), 3),
+        "label": box.label,
+    }

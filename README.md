@@ -4,7 +4,7 @@
 
 KVKK ve GDPR için görüntü ve videolardaki yüzleri ve plakaları tespit edip sansürleyen sistem.
 
-Bu depo şu an yalnızca mimari iskelettir. Algoritma ve arayüz henüz yazılmadı.
+Kişi 2 işleri yazıldı: plaka tespiti, filtreler, API ve panel. Yüz tespiti, takip ve benchmark Kişi 1’dedir. Kişi 1 için bağlantı noktaları hazır; algoritmalar henüz yazılmadı.
 
 ## Ne yapacak
 
@@ -89,6 +89,36 @@ Kişi 1 sağlar:
 - `FaceTracker.update(frame, detections) -> list[Detection]`
 - `benchmark.py` ayrı çalışır, web'e bağlanmaz
 
+## Kişi 1 için hazırlananlar
+
+Kişi 2, Kişi 1 kodunu yazmadı. Sadece bağlanacağı yerleri kurdu:
+
+- `backend/face.py` içinde `detect_faces` imzası duruyor.
+- `backend/tracking.py` içinde `FaceTracker.update` imzası duruyor.
+- `backend/benchmark.py` ayrı script olarak duruyor.
+- `pipeline.py` bu fonksiyonları çağırıyor. Şu an `NotImplementedError` gelirse yüz listesi boş kalıyor, plaka yine sansürleniyor.
+- Stüdyoda yüz sayısı, takip durumu ve tespit listesi gösteriliyor. Yüz modülü yokken “Kişi 1 bekleniyor” yazıyor.
+- `/benchmark` sayfası ışık, açı, çözünürlük, WIDER FACE kartları ve boş tablo ile hazır.
+- `GET /modules` yüz ve takip hazır mı diye bakıyor. Fonksiyonlar `NotImplementedError` atmeyi bırakınca panel otomatik “hazır” olur.
+
+Kişi 1 kendi dosyalarının içini doldurur. İmza değişmezse `pipeline.py`, `main.py` ve frontend’e dokunması gerekmez.
+
+## Kişi 1’in kalan işleri
+
+1. `backend/face.py`  
+   YuNet (veya eşdeğer yüz modeli) yükle. `detect_faces(image)` BGR görüntü alsın, `label="face"` olan `Detection` listesi dönsün. Model: `models/` altına konabilir.
+
+2. `backend/tracking.py`  
+   Lucas-Kanade optical flow veya SORT yaz. `FaceTracker.update(frame, detections)` o karenin yüzlerini alsın, takip edilmiş yüz listesi dönsün. Tespit kaçarsa önceki kutuyu taşı. Yeni videoda iç durum sıfırlanmalı; gerekirse `__init__` yeterli, pipeline her videoda yeni `FaceTracker()` açıyor.
+
+3. `backend/benchmark.py`  
+   Farklı ışık, açı ve çözünürlükte yüz tespitini ölç. WIDER FACE alt kümesi kullanılabilir. Çıktıyı `benchmarks/results/` gibi bir yere yaz. Çalıştırma: `python benchmark.py`
+
+4. Kişi 2’ye haber ver  
+   Benchmark sayfasındaki kartlar ve tablo henüz sonuç okumuyor. Ölçümler hazır olunca Kişi 2 `/benchmark` sayfasını ve `GET /modules` içindeki `benchmark` alanını bağlar.
+
+Kişi 1 şunlara dokunmaz: `plate.py`, `filters.py`, `pipeline.py`, `main.py`, `frontend/`, `common.py`.
+
 Kişi 2 sağlar:
 
 - `detect_plates(image) -> list[Detection]`
@@ -96,22 +126,40 @@ Kişi 2 sağlar:
 - `pipeline.py` ve FastAPI uçları
 - Next.js panel
 
-## API (hedef)
+## API
 
-- `POST /process` — dosya + filtre ayarı yükle, işlenmiş çıktıyı dön
-- Önizleme ve indirme aynı uçtan veya basit bir çıktı yolundan yapılır
+- `GET /modules` — yüz / takip / plaka / filtre / benchmark hazır mı
+- `POST /jobs` — dosya + `method` + `strength`, `job_id` döner
+- `GET /jobs/{id}` — durum, yüz-plaka sayısı, tespit listesi
+- `GET /jobs/{id}/preview` — son işlenmiş kare
+- `GET /jobs/{id}/original` — karşılaştırma için orijinal kare
+- `GET /jobs/{id}/download` — çıktı
 
-İlk sürümde kuyruk ve veritabanı yok.
+Video işi arka planda yürür. Kuyruk ve veritabanı yok.
 
-## Çalıştırma (iskelet)
+## Çalıştırma
+
+Backend:
 
 ```bash
 cd backend
-python -m venv .venv
-.venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
+
+İlk plaka tespitinde `models/plate.pt` yoksa otomatik iner.
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Panel: `http://localhost:3000`  
+Stüdyo: `http://localhost:3000/studio`  
+API: `http://127.0.0.1:8000`
 
 ## Kaynaklar
 

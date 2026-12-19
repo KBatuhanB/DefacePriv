@@ -5,6 +5,8 @@ venv/
 .env
 node_modules/
 frontend/.next/
+frontend/out/
+runs/
 models/*.onnx
 models/*.pt
 models/*.weights
