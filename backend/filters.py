@@ -5,12 +5,13 @@ Sadece verilen kutular değişir, arka plan aynı kalır.
 """
 
 import numpy as np
-
+import cv2
 from common import Detection, FilterParams, Image
 
+REF_ROI_SIZE = 120
 
 def apply_filters(image: Image, boxes: list[Detection], params: FilterParams) -> Image:
-    # Orijinali bozmamak için kopya üzerinde çalış
+    # Work on a copy to keep the original image intact
     out = image.copy()
     h, w = out.shape[:2]
 
@@ -20,14 +21,33 @@ def apply_filters(image: Image, boxes: list[Detection], params: FilterParams) ->
             continue
 
         roi = out[y1:y2, x1:x2]
-        if params.method == "gaussian":
-            out[y1:y2, x1:x2] = _gaussian(roi, params.strength)
-        elif params.method == "mosaic":
-            out[y1:y2, x1:x2] = _mosaic(roi, params.strength)
+        rh, rw = roi.shape[:2]
+        min_side = min(rh, rw)
+
+        # Downscale large ROIs to reference size for consistent strength and speed
+        if min_side > REF_ROI_SIZE:
+            scale = REF_ROI_SIZE / min_side
+            work_roi = cv2.resize(
+                roi,
+                (max(1, int(round(rw * scale))), max(1, int(round(rh * scale)))),
+                interpolation=cv2.INTER_AREA,
+            )
+            filtered = _apply_method(work_roi, params)
+            out[y1:y2, x1:x2] = cv2.resize(
+                filtered, (rw, rh), interpolation=cv2.INTER_LINEAR
+            )
         else:
-            out[y1:y2, x1:x2] = _anisotropic(roi, params.strength)
+            out[y1:y2, x1:x2] = _apply_method(roi, params)
 
     return out
+
+
+def _apply_method(roi: Image, params: FilterParams) -> Image:
+    if params.method == "gaussian":
+        return _gaussian(roi, params.strength)
+    if params.method == "mosaic":
+        return _mosaic(roi, params.strength)
+    return _anisotropic(roi, params.strength)
 
 
 def _clip_box(box: Detection, width: int, height: int) -> tuple[int, int, int, int]:
@@ -40,32 +60,35 @@ def _clip_box(box: Detection, width: int, height: int) -> tuple[int, int, int, i
 
 
 def _gaussian(roi: Image, strength: int) -> Image:
-    # Şiddet arttıkça çekirdek büyür, görüntü daha çok bulanıklaşır
+    # Larger strength increases kernel size and blur radius
     k = max(3, strength if strength % 2 == 1 else strength + 1)
     sigma = max(0.8, k / 3.0)
-    kernel = _gaussian_kernel(k, sigma)
-    return _convolve(roi, kernel)
+    kernel_1d = _gaussian_kernel_1d(k, sigma)
+    return _convolve_separable(roi, kernel_1d)
 
 
-def _gaussian_kernel(size: int, sigma: float) -> np.ndarray:
-    # 2B Gauss çekirdeği: merkeze yakın pikseller daha ağır basar
-    ax = np.arange(size) - size // 2
-    xx, yy = np.meshgrid(ax, ax)
-    kernel = np.exp(-(xx**2 + yy**2) / (2 * sigma**2))
-    kernel = kernel / kernel.sum()
-    return kernel
+def _gaussian_kernel_1d(size: int, sigma: float) -> np.ndarray:
+    ax = np.arange(size, dtype=np.float32) - size // 2
+    kernel = np.exp(-(ax**2) / (2.0 * sigma**2))
+    return kernel / kernel.sum()
 
 
-def _convolve(roi: Image, kernel: np.ndarray) -> Image:
-    # Her pikseli komşularının ağırlıklı ortalaması yap
-    pad = kernel.shape[0] // 2
-    padded = np.pad(roi.astype(np.float32), ((pad, pad), (pad, pad), (0, 0)), mode="edge")
+def _convolve_separable(roi: Image, kernel_1d: np.ndarray) -> Image:
+    pad = len(kernel_1d) // 2
     rh, rw = roi.shape[:2]
-    acc = np.zeros((rh, rw, roi.shape[2]), dtype=np.float32)
+    img = roi.astype(np.float32)
 
-    for i in range(kernel.shape[0]):
-        for j in range(kernel.shape[1]):
-            acc += kernel[i, j] * padded[i : i + rh, j : j + rw]
+    # Horizontal 1D pass
+    padded_x = np.pad(img, ((0, 0), (pad, pad), (0, 0)), mode="edge")
+    temp = np.zeros_like(img)
+    for i, weight in enumerate(kernel_1d):
+        temp += weight * padded_x[:, i : i + rw, :]
+
+    # Vertical 1D pass
+    padded_y = np.pad(temp, ((pad, pad), (0, 0), (0, 0)), mode="edge")
+    acc = np.zeros_like(img)
+    for i, weight in enumerate(kernel_1d):
+        acc += weight * padded_y[i : i + rh, :, :]
 
     return np.clip(acc, 0, 255).astype(np.uint8)
 

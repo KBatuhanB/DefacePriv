@@ -35,9 +35,13 @@ export default function StudioPage() {
   const [compare, setCompare] = useState(50);
   const [busy, setBusy] = useState(false);
 
-  const previewUrl = jobId && job?.has_preview ? `${API}/jobs/${jobId}/preview?t=${job.progress}` : "";
-  const originalUrl = jobId && job?.has_original ? `${API}/jobs/${jobId}/original` : localUrl;
-  const isVideo = file?.type?.startsWith("video/");
+  const isVideo = file?.type?.startsWith("video/") || job?.kind === "video";
+  const previewUrl =
+    jobId && job?.has_preview ? `${API}/jobs/${jobId}/preview?t=${job.progress}` : "";
+  const originalUrl =
+    jobId && job?.has_original ? `${API}/jobs/${jobId}/original` : localUrl;
+  const videoUrl =
+    jobId && job?.status === "done" && isVideo ? `${API}/jobs/${jobId}/video` : "";
 
   useEffect(() => {
     getHealth()
@@ -201,7 +205,7 @@ export default function StudioPage() {
             {!file && <p className="empty">Önce bir görüntü veya video seçin.</p>}
 
             {file && !previewUrl && localUrl && !isVideo && (
-              <img src={localUrl} alt="Yüklenen görüntü" />
+              <img src={localUrl} alt="Uploaded image" />
             )}
             {file && !previewUrl && localUrl && isVideo && (
               <video src={localUrl} controls />
@@ -209,11 +213,11 @@ export default function StudioPage() {
 
             {previewUrl && originalUrl && !isVideo && (
               <div className="compare">
-                <img src={previewUrl} alt="Sansürlü sonuç" />
+                <img src={previewUrl} alt="Anonymized result" />
                 <img
                   className="compare-before"
                   src={originalUrl}
-                  alt="Orijinal"
+                  alt="Original"
                   style={{ clipPath: `inset(0 ${100 - compare}% 0 0)` }}
                 />
                 <input
@@ -226,7 +230,10 @@ export default function StudioPage() {
               </div>
             )}
 
-            {previewUrl && isVideo && <img src={previewUrl} alt="Video önizleme" />}
+            {isVideo && videoUrl && <video src={videoUrl} controls />}
+            {isVideo && !videoUrl && previewUrl && (
+              <img src={previewUrl} alt="Video preview" />
+            )}
           </div>
 
           <div className="stat-row">
@@ -242,10 +249,20 @@ export default function StudioPage() {
             />
             <Stat
               label="Takip"
-              value={job?.kind === "video" ? (job.track_ready ? "Açık" : "Bekliyor") : "Video"}
+              value={
+                job?.kind === "video"
+                  ? job.track_ready
+                    ? "Açık"
+                    : "Bekliyor"
+                  : "Video"
+              }
               hint={modules?.tracking ? "Tracker hazır" : "Kişi 1 bekleniyor"}
             />
-            <Stat label="Kare" value={job?.frames || (isVideo ? "…" : "1")} hint={job?.kind || "medya"} />
+            <Stat
+              label="Kare"
+              value={job?.frames || (isVideo ? "…" : "1")}
+              hint={job?.kind || "medya"}
+            />
           </div>
 
           {job?.detections?.length > 0 && (

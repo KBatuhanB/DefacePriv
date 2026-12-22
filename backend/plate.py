@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from urllib.request import urlretrieve
-
+import torch
 from ultralytics import YOLO
 
 from common import Detection, Image
@@ -16,6 +16,7 @@ _model = None
 
 def detect_plates(image: Image) -> list[Detection]:
     model = _load_model()
+    model.to(torch.device("cuda:0" if torch.cuda.is_available() else "cpu"))
     # verbose=False: konsolu her karede doldurmasın
     results = model.predict(image, verbose=False)
     boxes: list[Detection] = []

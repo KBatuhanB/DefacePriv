@@ -1,0 +1,70 @@
+{
+  "model": "YuNet (face_detection_yunet_2023mar.onnx)",
+  "dataset_dir": "C:\\Users\\Mahmut\\Desktop\\imageProces\\DefacePriv\\data\\benchmark",
+  "total_images": 32,
+  "scenarios": {
+    "baseline": {
+      "category": "baseline",
+      "images_tested": 32,
+      "total_faces_detected": 557,
+      "detection_rate": 1.0,
+      "avg_score": 0.8312,
+      "avg_latency_ms": 21.6,
+      "retention_vs_baseline": 1.0
+    },
+    "lighting_dark": {
+      "category": "lighting",
+      "images_tested": 32,
+      "total_faces_detected": 504,
+      "detection_rate": 1.0,
+      "avg_score": 0.8309,
+      "avg_latency_ms": 21.88,
+      "retention_vs_baseline": 0.9048
+    },
+    "lighting_bright": {
+      "category": "lighting",
+      "images_tested": 32,
+      "total_faces_detected": 516,
+      "detection_rate": 1.0,
+      "avg_score": 0.8265,
+      "avg_latency_ms": 22.44,
+      "retention_vs_baseline": 0.9264
+    },
+    "angle_15deg": {
+      "category": "angle",
+      "images_tested": 32,
+      "total_faces_detected": 527,
+      "detection_rate": 1.0,
+      "avg_score": 0.8237,
+      "avg_latency_ms": 21.35,
+      "retention_vs_baseline": 0.9461
+    },
+    "angle_30deg": {
+      "category": "angle",
+      "images_tested": 32,
+      "total_faces_detected": 394,
+      "detection_rate": 1.0,
+      "avg_score": 0.8047,
+      "avg_latency_ms": 21.84,
+      "retention_vs_baseline": 0.7074
+    },
+    "resolution_50pct": {
+      "category": "resolution",
+      "images_tested": 32,
+      "total_faces_detected": 345,
+      "detection_rate": 1.0,
+      "avg_score": 0.8286,
+      "avg_latency_ms": 6.66,
+      "retention_vs_baseline": 0.6194
+    },
+    "resolution_25pct": {
+      "category": "resolution",
+      "images_tested": 32,
+      "total_faces_detected": 211,
+      "detection_rate": 0.9375,
+      "avg_score": 0.7777,
+      "avg_latency_ms": 1.79,
+      "retention_vs_baseline": 0.3788
+    }
+  }
+}

@@ -36,12 +36,7 @@ def process_video(src: Path, dst: Path, params: FilterParams, on_frame=None) -> 
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
     dst.parent.mkdir(parents=True, exist_ok=True)
-    writer = cv2.VideoWriter(
-        str(dst),
-        cv2.VideoWriter_fourcc(*"mp4v"),
-        fps,
-        (width, height),
-    )
+    writer = _create_writer(dst, fps, width, height)
 
     tracker = FaceTracker()
     index = 0
@@ -88,6 +83,18 @@ def _safe_faces(image: Image) -> tuple[list[Detection], bool]:
     except NotImplementedError:
         return [], False
 
+def _create_writer(dst: Path, fps: float, width: int, height: int) -> cv2.VideoWriter:
+    # Try browser-compatible H.264 codecs first, fall back to mp4v
+    for codec in ("avc1", "H264", "mp4v"):
+        writer = cv2.VideoWriter(
+            str(dst),
+            cv2.VideoWriter_fourcc(*codec),
+            fps,
+            (width, height),
+        )
+        if writer.isOpened():
+            return writer
+    raise RuntimeError("Could not initialize video writer.")
 
 def _safe_track(tracker: FaceTracker, frame: Image) -> tuple[list[Detection], bool, bool]:
     faces, face_ready = _safe_faces(frame)

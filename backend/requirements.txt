@@ -5,3 +5,5 @@ numpy
 opencv-python
 ultralytics
 torch
+cv2
+json

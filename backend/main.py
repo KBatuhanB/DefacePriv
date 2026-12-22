@@ -3,7 +3,7 @@
 import threading
 import uuid
 from pathlib import Path
-
+import json
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -18,7 +18,7 @@ from tracking import FaceTracker
 ROOT = Path(__file__).resolve().parent.parent
 UPLOAD_DIR = ROOT / "data" / "uploads"
 OUTPUT_DIR = ROOT / "data" / "outputs"
-
+BENCHMARK_FILE = ROOT / "benchmarks" / "results" / "summary.json"
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 
@@ -62,7 +62,7 @@ def modules() -> dict:
         "tracking": track_ready,
         "plate": True,
         "filters": True,
-        "benchmark": False,
+        "benchmark": BENCHMARK_FILE.exists(),
     }
 
 
@@ -162,6 +162,20 @@ def job_download(job_id: str):
         raise HTTPException(404, "Çıktı henüz hazır değil.")
     return FileResponse(output, filename=Path(output).name)
 
+@app.get("/benchmark")
+def get_benchmark():
+    if not BENCHMARK_FILE.exists():
+        raise HTTPException(404, "Benchmark results not found.")
+    return json.loads(BENCHMARK_FILE.read_text(encoding="utf-8"))
+
+
+@app.get("/jobs/{job_id}/video")
+def job_video(job_id: str):
+    job = _require_job(job_id)
+    output = job.get("output")
+    if job["status"] != "done" or job["kind"] != "video" or not output or not Path(output).exists():
+        raise HTTPException(404, "Video is not ready yet.")
+    return FileResponse(output, media_type="video/mp4")
 
 def _require_job(job_id: str) -> dict:
     job = jobs.get(job_id)
@@ -212,8 +226,9 @@ def _run_job(job_id: str, src: Path, params: FilterParams) -> None:
             preview = OUTPUT_DIR / f"{job_id}_preview.jpg"
 
             def on_frame(frame, index, total):
-                cv2.imwrite(str(preview), frame)
-                job["preview"] = str(preview)
+                if index == 1 or index % 15 == 0 or (total > 0 and index >= total):
+                    cv2.imwrite(str(preview), frame)
+                    job["preview"] = str(preview)
                 if total > 0:
                     job["progress"] = min(99, int(index * 100 / total))
 
