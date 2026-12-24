@@ -17,8 +17,8 @@ _model = None
 def detect_plates(image: Image) -> list[Detection]:
     model = _load_model()
     model.to(torch.device("cuda:0" if torch.cuda.is_available() else "cpu"))
-    # verbose=False: konsolu her karede doldurmasın
-    results = model.predict(image, verbose=False)
+    imgsz = 960 if str(model.device) != "cpu" else 640
+    results = model.predict(image, imgsz=imgsz, conf=0.20, verbose=False)
     boxes: list[Detection] = []
     h, w = image.shape[:2]
 
@@ -46,7 +46,6 @@ def _load_model() -> YOLO:
 
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     if not MODEL_PATH.exists():
-        # İlk çalıştırmada hazır YOLOv8 plaka ağırlığını indir
         print("Plaka modeli indiriliyor...")
         urlretrieve(MODEL_URL, MODEL_PATH)
 

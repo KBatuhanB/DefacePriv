@@ -25,7 +25,7 @@ def process_image(image: Image, params: FilterParams) -> tuple[Image, dict]:
 def process_video(src: Path, dst: Path, params: FilterParams, on_frame=None) -> dict:
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
-        raise RuntimeError("Could not open the video.")
+        raise RuntimeError("Video açılamadı.")
 
     fps = cap.get(cv2.CAP_PROP_FPS) or 25
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -38,7 +38,8 @@ def process_video(src: Path, dst: Path, params: FilterParams, on_frame=None) -> 
     dst.parent.mkdir(parents=True, exist_ok=True)
     writer = _create_writer(dst, fps, width, height)
 
-    tracker = FaceTracker()
+    tracker = FaceTracker(max_missed=8, iou_threshold=0.3, pad_ratio=0.0)
+    plate_tracker = FaceTracker(max_missed=10, iou_threshold=0.2, pad_ratio=0.15)
     index = 0
     face_ready = True
     track_ready = True
@@ -54,7 +55,8 @@ def process_video(src: Path, dst: Path, params: FilterParams, on_frame=None) -> 
 
         frame = frame[:height, :width]
         faces, face_ready, track_ready = _safe_track(tracker, frame)
-        plates = detect_plates(frame)
+        raw_plates = detect_plates(frame)
+        plates = plate_tracker.update(frame, raw_plates)
         result = apply_filters(frame, faces + plates, params)
         writer.write(result)
 

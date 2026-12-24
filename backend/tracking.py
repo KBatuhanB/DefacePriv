@@ -11,28 +11,52 @@ class _Track:
     track_id: int
     box: Detection
     missed: int = 0
+    vx: float = 0.0
+    vy: float = 0.0
 
 
 class FaceTracker:
-    def __init__(self, max_missed: int = 8, iou_threshold: float = 0.3) -> None:
+    def __init__(
+        self,
+        max_missed: int = 8,
+        iou_threshold: float = 0.3,
+        pad_ratio: float = 0.0,
+    ) -> None:
         self.max_missed = max_missed
         self.iou_threshold = iou_threshold
+        self.pad_ratio = pad_ratio
         self._prev_gray: np.ndarray | None = None
         self._tracks: list[_Track] = []
         self._next_id = 1
 
     def update(self, frame: Image, detections: list[Detection]) -> list[Detection]:
-        """Update tracked faces for the current BGR frame."""
+        """Update tracked boxes for the current BGR frame."""
         if frame is None or frame.size == 0:
             return detections
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         h, w = gray.shape[:2]
 
-        # 1. Propagate existing tracks using Lucas-Kanade optical flow
+        # 1. Propagate existing tracks using Lucas-Kanade optical flow (with velocity fallback)
+        prev_centers: dict[int, tuple[float, float]] = {}
+        propagated_tracks: list[_Track] = []
+
         if self._prev_gray is not None and self._tracks:
             for track in self._tracks:
-                track.box = self._propagate_box(self._prev_gray, gray, track.box, w, h)
+                prev_centers[track.track_id] = (
+                    track.box.x + track.box.w / 2.0,
+                    track.box.y + track.box.h / 2.0,
+                )
+                next_box, dx, dy = self._propagate_box(
+                    self._prev_gray, gray, track, w, h
+                )
+                if next_box is None:
+                    continue
+                track.box = next_box
+                track.vx = 0.7 * dx + 0.3 * track.vx
+                track.vy = 0.7 * dy + 0.3 * track.vy
+                propagated_tracks.append(track)
+            self._tracks = propagated_tracks
 
         # 2. Match propagated tracks with current frame detections via IoU
         matched_tracks: set[int] = set()
@@ -51,8 +75,18 @@ class FaceTracker:
                     break
 
                 t_idx, d_idx = int(best_idx[0]), int(best_idx[1])
-                self._tracks[t_idx].box = detections[d_idx]
-                self._tracks[t_idx].missed = 0
+                track = self._tracks[t_idx]
+                det = detections[d_idx]
+
+                if track.track_id in prev_centers:
+                    prev_cx, prev_cy = prev_centers[track.track_id]
+                    det_cx = det.x + det.w / 2.0
+                    det_cy = det.y + det.h / 2.0
+                    track.vx = 0.6 * (det_cx - prev_cx) + 0.4 * track.vx
+                    track.vy = 0.6 * (det_cy - prev_cy) + 0.4 * track.vy
+
+                track.box = det
+                track.missed = 0
                 matched_tracks.add(t_idx)
                 matched_dets.add(d_idx)
 
@@ -84,66 +118,73 @@ class FaceTracker:
         self,
         prev_gray: np.ndarray,
         curr_gray: np.ndarray,
-        box: Detection,
+        track: _Track,
         frame_w: int,
         frame_h: int,
-    ) -> Detection:
-        x1 = max(0, box.x)
-        y1 = max(0, box.y)
-        x2 = min(frame_w, box.x + box.w)
-        y2 = min(frame_h, box.y + box.h)
+    ) -> tuple[Detection | None, float, float]:
+        box = track.box
+        pad_x = int(round(box.w * self.pad_ratio)) if self.pad_ratio > 0 else 0
+        pad_y = int(round(box.h * self.pad_ratio)) if self.pad_ratio > 0 else 0
 
+        x1 = max(0, box.x - pad_x)
+        y1 = max(0, box.y - pad_y)
+        x2 = min(frame_w, box.x + box.w + pad_x)
+        y2 = min(frame_h, box.y + box.h + pad_y)
+
+        dx, dy = track.vx, track.vy
         roi = prev_gray[y1:y2, x1:x2]
-        if roi.size == 0 or roi.shape[0] < 4 or roi.shape[1] < 4:
-            return box
 
-        pts = cv2.goodFeaturesToTrack(
-            roi,
-            maxCorners=25,
-            qualityLevel=0.05,
-            minDistance=4,
-            blockSize=5,
-        )
-        if pts is None or len(pts) == 0:
-            return box
+        if roi.size > 0 and roi.shape[0] >= 4 and roi.shape[1] >= 4:
+            pts = cv2.goodFeaturesToTrack(
+                roi,
+                maxCorners=25,
+                qualityLevel=0.02,
+                minDistance=3,
+                blockSize=5,
+            )
+            if pts is not None and len(pts) > 0:
+                pts[:, 0, 0] += x1
+                pts[:, 0, 1] += y1
 
-        # Shift ROI coordinates to full-frame coordinates
-        pts[:, 0, 0] += x1
-        pts[:, 0, 1] += y1
+                next_pts, status, _ = cv2.calcOpticalFlowPyrLK(
+                    prev_gray,
+                    curr_gray,
+                    pts,
+                    None,
+                    winSize=(15, 15),
+                    maxLevel=2,
+                    criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 10, 0.03),
+                )
+                if next_pts is not None and status is not None:
+                    valid_prev = pts[status.flatten() == 1]
+                    valid_next = next_pts[status.flatten() == 1]
+                    if len(valid_prev) >= 3:
+                        deltas = valid_next - valid_prev
+                        dx = float(np.median(deltas[:, 0, 0]))
+                        dy = float(np.median(deltas[:, 0, 1]))
 
-        next_pts, status, _ = cv2.calcOpticalFlowPyrLK(
-            prev_gray,
-            curr_gray,
-            pts,
-            None,
-            winSize=(15, 15),
-            maxLevel=2,
-            criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 10, 0.03),
-        )
-        if next_pts is None or status is None:
-            return box
+        raw_x = box.x + dx
+        raw_y = box.y + dy
+        nx1 = max(0, int(round(raw_x)))
+        ny1 = max(0, int(round(raw_y)))
+        nx2 = min(frame_w, int(round(raw_x + box.w)))
+        ny2 = min(frame_h, int(round(raw_y + box.h)))
 
-        valid_prev = pts[status.flatten() == 1]
-        valid_next = next_pts[status.flatten() == 1]
-        if len(valid_prev) < 3:
-            return box
+        # Drop track if it completely left the frame
+        if nx2 - nx1 <= 1 or ny2 - ny1 <= 1:
+            return None, dx, dy
 
-        deltas = valid_next - valid_prev
-        dx = float(np.median(deltas[:, 0, 0]))
-        dy = float(np.median(deltas[:, 0, 1]))
-
-        new_x = int(np.clip(round(box.x + dx), 0, max(0, frame_w - 1)))
-        new_y = int(np.clip(round(box.y + dy), 0, max(0, frame_h - 1)))
-        new_w = int(min(box.w, frame_w - new_x))
-        new_h = int(min(box.h, frame_h - new_y))
-
-        return Detection(
-            x=new_x,
-            y=new_y,
-            w=max(1, new_w),
-            h=max(1, new_h),
-            score=max(0.1, box.score * 0.95),
-            label="face",
+        return (
+            Detection(
+                x=nx1,
+                y=ny1,
+                w=nx2 - nx1,
+                h=ny2 - ny1,
+                score=max(0.1, box.score * 0.95),
+                label=box.label,
+            ),
+            dx,
+            dy,
         )
 
     @staticmethod
