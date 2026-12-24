@@ -73,12 +73,12 @@ async def create_job(
     strength: int = Form(15),
 ):
     if method not in ("gaussian", "mosaic", "anisotropic"):
-        raise HTTPException(400, "Geçersiz filtre.")
+        raise HTTPException(400, "Invalid filter.")
 
     strength = max(1, min(40, int(strength)))
     suffix = Path(file.filename or "upload.bin").suffix.lower()
     if suffix not in IMAGE_EXT | VIDEO_EXT:
-        raise HTTPException(400, "Desteklenen dosya: görüntü veya video.")
+        raise HTTPException(400, "Supported files: image or video.")
 
     job_id = uuid.uuid4().hex[:10]
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -116,7 +116,7 @@ async def create_job(
 def job_status(job_id: str):
     job = jobs.get(job_id)
     if job is None:
-        raise HTTPException(404, "İş bulunamadı.")
+        raise HTTPException(404, "Job not found.")
     return {
         "status": job["status"],
         "progress": job["progress"],
@@ -141,7 +141,7 @@ def job_preview(job_id: str):
     job = _require_job(job_id)
     preview = job.get("preview")
     if not preview or not Path(preview).exists():
-        raise HTTPException(404, "Önizleme henüz yok.")
+        raise HTTPException(404, "Preview is not ready yet.")
     return FileResponse(preview, media_type="image/jpeg")
 
 
@@ -150,7 +150,7 @@ def job_original(job_id: str):
     job = _require_job(job_id)
     original = job.get("original")
     if not original or not Path(original).exists():
-        raise HTTPException(404, "Orijinal önizleme henüz yok.")
+        raise HTTPException(404, "Original preview is not ready yet.")
     return FileResponse(original, media_type="image/jpeg")
 
 
@@ -159,7 +159,7 @@ def job_download(job_id: str):
     job = _require_job(job_id)
     output = job.get("output")
     if job["status"] != "done" or not output or not Path(output).exists():
-        raise HTTPException(404, "Çıktı henüz hazır değil.")
+        raise HTTPException(404, "Output is not ready yet.")
     return FileResponse(output, filename=Path(output).name)
 
 @app.get("/benchmark")
@@ -180,7 +180,7 @@ def job_video(job_id: str):
 def _require_job(job_id: str) -> dict:
     job = jobs.get(job_id)
     if job is None:
-        raise HTTPException(404, "İş bulunamadı.")
+        raise HTTPException(404, "Job not found.")
     return job
 
 
@@ -211,7 +211,7 @@ def _run_job(job_id: str, src: Path, params: FilterParams) -> None:
         if job["kind"] == "image":
             image = cv2.imread(str(src))
             if image is None:
-                raise RuntimeError("Görüntü okunamadı.")
+                raise RuntimeError("Could not read the image.")
             result, meta = process_image(image, params)
             out = OUTPUT_DIR / f"{job_id}.jpg"
             preview = OUTPUT_DIR / f"{job_id}_preview.jpg"

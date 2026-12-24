@@ -14,13 +14,13 @@ const sans = Manrope({
 });
 
 export const metadata = {
-  title: "DefacePriv — Yüz ve plaka anonimleştirme",
-  description: "KVKK ve GDPR için otomatik yüz ve plaka sansürü",
+  title: "DefacePriv — Face and license plate anonymization",
+  description: "Automatic face and license plate hiding for KVKK and GDPR",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="tr" className={`${display.variable} ${sans.variable}`}>
+    <html lang="en" className={`${display.variable} ${sans.variable}`}>
       <body>
         <Nav />
         {children}

@@ -5,9 +5,9 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 const LINKS = [
-  { href: "/", label: "Ana sayfa" },
-  { href: "/studio", label: "Stüdyo" },
-  { href: "/pipeline", label: "İşlem hattı" },
+  { href: "/", label: "Home" },
+  { href: "/studio", label: "Studio" },
+  { href: "/pipeline", label: "Pipeline" },
   { href: "/benchmark", label: "Benchmark" },
 ];
 
@@ -26,8 +26,8 @@ export default function Nav() {
           </span>
         </Link>
 
-        <button className="nav-toggle" onClick={() => setOpen((v) => !v)} aria-label="Menü">
-          Menü
+        <button className="nav-toggle" onClick={() => setOpen((v) => !v)} aria-label="Menu">
+          Menu
         </button>
 
         <nav className={open ? "nav-links open" : "nav-links"}>
@@ -42,7 +42,7 @@ export default function Nav() {
             </Link>
           ))}
           <Link href="/studio" className="nav-cta" onClick={() => setOpen(false)}>
-            Medya işle
+            Process media
           </Link>
         </nav>
       </div>

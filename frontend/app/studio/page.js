@@ -7,17 +7,17 @@ const FILTERS = [
   {
     id: "gaussian",
     title: "Gaussian blur",
-    text: "Komşu piksellerin ağırlıklı ortalaması. Yumuşak ve doğal sansür.",
+    text: "Weighted average of nearby pixels. Soft, natural hiding.",
   },
   {
     id: "mosaic",
-    title: "Adaptif mozaik",
-    text: "Blok ortalaması ile pikselleme. Şiddet arttıkça blok büyür.",
+    title: "Adaptive mosaic",
+    text: "Pixelation by block average. Higher strength means bigger blocks.",
   },
   {
     id: "anisotropic",
-    title: "Anizotropik difüzyon",
-    text: "Düz alanda yayılır, kenarda yavaşlar. Yazıyı dağıtmak için daha çok tur.",
+    title: "Anisotropic diffusion",
+    text: "Spreads on flat areas, slows at edges. Needs more rounds to hide text.",
   },
 ];
 
@@ -72,7 +72,7 @@ export default function StudioPage() {
           setBusy(false);
           clearInterval(timer);
         }
-        if (data.status === "error") setError(data.error || "İşlem başarısız.");
+        if (data.status === "error") setError(data.error || "Processing failed.");
       } catch (err) {
         setError(err.message);
         setBusy(false);
@@ -83,11 +83,11 @@ export default function StudioPage() {
   }, [jobId]);
 
   const statusLabel = useMemo(() => {
-    if (!job) return "Hazır";
-    if (job.status === "queued") return "Sırada";
-    if (job.status === "running") return `İşleniyor · %${job.progress}`;
-    if (job.status === "done") return "Tamamlandı";
-    if (job.status === "error") return "Hata";
+    if (!job) return "Ready";
+    if (job.status === "queued") return "Queued";
+    if (job.status === "running") return `Processing · ${job.progress}%`;
+    if (job.status === "done") return "Done";
+    if (job.status === "error") return "Error";
     return job.status;
   }, [job]);
 
@@ -118,11 +118,11 @@ export default function StudioPage() {
     <main className="wrap page studio">
       <div className="studio-head">
         <div>
-          <p className="eyebrow">Çalışma alanı</p>
-          <h1>Anonimleştirme stüdyosu</h1>
+          <p className="eyebrow">Workspace</p>
+          <h1>Anonymization studio</h1>
         </div>
         <div className={`status-chip ${apiOk ? "ok" : "bad"}`}>
-          API {apiOk === null ? "kontrol" : apiOk ? "bağlı" : "kapalı"}
+          API {apiOk === null ? "checking" : apiOk ? "connected" : "offline"}
         </div>
       </div>
 
@@ -141,7 +141,7 @@ export default function StudioPage() {
               pickFile(e.dataTransfer.files?.[0]);
             }}
           >
-            <strong>Medyayı sürükleyin veya seçin</strong>
+            <strong>Drag and drop media, or choose a file</strong>
             <p>JPG, PNG, WEBP, MP4, AVI, MOV</p>
             <input
               type="file"
@@ -156,7 +156,7 @@ export default function StudioPage() {
             )}
           </div>
 
-          <p className="label">Sansür yöntemi</p>
+          <p className="label">Hiding method</p>
           <div className="filter-list">
             {FILTERS.map((item) => (
               <button
@@ -172,7 +172,7 @@ export default function StudioPage() {
           </div>
 
           <label className="label" htmlFor="strength">
-            Şiddet · {strength}
+            Strength · {strength}
           </label>
           <input
             id="strength"
@@ -184,14 +184,14 @@ export default function StudioPage() {
           />
 
           <button className="btn btn-primary wide" type="submit" disabled={!file || busy}>
-            {busy ? "İşleniyor..." : "Anonimleştir"}
+            {busy ? "Processing..." : "Anonymize"}
           </button>
           {error && <p className="error">{error}</p>}
         </form>
 
         <section className="panel preview-panel">
           <div className="preview-top">
-            <h2>Önizleme</h2>
+            <h2>Preview</h2>
             <span>{statusLabel}</span>
           </div>
 
@@ -202,7 +202,7 @@ export default function StudioPage() {
           )}
 
           <div className="stage">
-            {!file && <p className="empty">Önce bir görüntü veya video seçin.</p>}
+            {!file && <p className="empty">Choose an image or video first.</p>}
 
             {file && !previewUrl && localUrl && !isVideo && (
               <img src={localUrl} alt="Uploaded image" />
@@ -238,30 +238,30 @@ export default function StudioPage() {
 
           <div className="stat-row">
             <Stat
-              label="Yüz"
+              label="Faces"
               value={job ? job.face_count : "—"}
-              hint={modules?.face ? "YuNet hazır" : "Kişi 1 bekleniyor"}
+              hint={modules?.face ? "YuNet ready" : "Face module not ready"}
             />
             <Stat
-              label="Plaka"
+              label="Plates"
               value={job ? job.plate_count : "—"}
               hint="YOLOv8-ALPR"
             />
             <Stat
-              label="Takip"
+              label="Tracking"
               value={
                 job?.kind === "video"
                   ? job.track_ready
-                    ? "Açık"
-                    : "Bekliyor"
+                    ? "On"
+                    : "Waiting"
                   : "Video"
               }
-              hint={modules?.tracking ? "Tracker hazır" : "Kişi 1 bekleniyor"}
+              hint={modules?.tracking ? "Tracker ready" : "Tracker not ready"}
             />
             <Stat
-              label="Kare"
+              label="Frames"
               value={job?.frames || (isVideo ? "…" : "1")}
-              hint={job?.kind || "medya"}
+              hint={job?.kind || "media"}
             />
           </div>
 
@@ -269,9 +269,9 @@ export default function StudioPage() {
             <ul className="detect-list">
               {job.detections.map((box, i) => (
                 <li key={`${box.label}-${i}`}>
-                  <b>{box.label === "face" ? "Yüz" : "Plaka"}</b>
+                  <b>{box.label === "face" ? "Face" : "Plate"}</b>
                   <span>
-                    {box.w}×{box.h}px · skor {box.score}
+                    {box.w}×{box.h}px · score {box.score}
                   </span>
                 </li>
               ))}
@@ -280,7 +280,7 @@ export default function StudioPage() {
 
           {job?.status === "done" && (
             <a className="btn btn-primary wide" href={`${API}/jobs/${jobId}/download`}>
-              Çıktıyı indir
+              Download result
             </a>
           )}
         </section>

@@ -4,7 +4,7 @@ export default function Footer() {
       <div className="wrap footer-inner">
         <div>
           <strong>DefacePriv</strong>
-          <p>Yüz ve plaka anonimleştirme platformu</p>
+          <p>Face and license plate anonymization platform</p>
         </div>
         <p>YuNet · YOLOv8-ALPR · Optical Flow / SORT · Spatial filtering</p>
       </div>

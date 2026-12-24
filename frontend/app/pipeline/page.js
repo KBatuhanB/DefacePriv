@@ -1,47 +1,47 @@
 const MODULES = [
   {
-    owner: "Kişi 1",
-    title: "Yüz tespiti",
+    owner: "Person 1",
+    title: "Face detection",
     file: "backend/face.py",
-    text: "YuNet ile yüz ROI koordinatları çıkarılır. Paneldeki yüz sayacı bu modüle bağlıdır.",
+    text: "YuNet returns face box coordinates. The face counter in the studio uses this module.",
   },
   {
-    owner: "Kişi 1",
-    title: "Video takibi",
+    owner: "Person 1",
+    title: "Video tracking",
     file: "backend/tracking.py",
-    text: "Lucas-Kanade veya SORT, kare atlamasında sansürün kopmasını engeller.",
+    text: "Lucas-Kanade tracking keeps the face hidden when the detector misses a frame.",
   },
   {
-    owner: "Kişi 2",
-    title: "Plaka tespiti",
+    owner: "Person 2",
+    title: "Plate detection",
     file: "backend/plate.py",
-    text: "YOLOv8-ALPR her karede plaka kutularını üretir.",
+    text: "YOLOv8-ALPR finds license plate boxes on every frame.",
   },
   {
-    owner: "Kişi 2",
-    title: "Bölgesel filtre",
+    owner: "Person 2",
+    title: "Region filter",
     file: "backend/filters.py",
-    text: "Gaussian, mozaik ve anizotropik difüzyon yalnızca ROI içine yazılır.",
+    text: "Gaussian, mosaic and anisotropic diffusion are written only inside the boxes.",
   },
 ];
 
 export default function PipelinePage() {
   return (
     <main className="wrap page">
-      <p className="eyebrow">Mimari</p>
-      <h1>İşlem hattı</h1>
+      <p className="eyebrow">Architecture</p>
+      <h1>Pipeline</h1>
       <p className="lead">
-        Panel FastAPI’ye bağlanır. API, pipeline üzerinden tespit ve filtreleri sırayla çağırır.
+        The studio talks to FastAPI. The API calls detection and filters in order through the pipeline.
       </p>
 
       <div className="flow">
-        <div>Stüdyo</div>
+        <div>Studio</div>
         <span>→</span>
         <div>FastAPI</div>
         <span>→</span>
         <div>Pipeline</div>
         <span>→</span>
-        <div>Çıktı</div>
+        <div>Output</div>
       </div>
 
       <div className="module-grid">

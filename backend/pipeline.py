@@ -25,7 +25,7 @@ def process_image(image: Image, params: FilterParams) -> tuple[Image, dict]:
 def process_video(src: Path, dst: Path, params: FilterParams, on_frame=None) -> dict:
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
-        raise RuntimeError("Video açılamadı.")
+        raise RuntimeError("Could not open the video.")
 
     fps = cap.get(cv2.CAP_PROP_FPS) or 25
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))

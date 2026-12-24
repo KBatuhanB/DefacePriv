@@ -1,50 +1,50 @@
 import Link from "next/link";
 
 const STEPS = [
-  { n: "01", t: "Yükle", d: "Görüntü veya video stüdyoya bırakılır." },
-  { n: "02", t: "Tespit et", d: "Yüzler YuNet, plakalar YOLOv8-ALPR ile bulunur." },
-  { n: "03", t: "Takip et", d: "Videoda yüzler kareler arasında izlenir." },
-  { n: "04", t: "Sansürle", d: "Yalnızca ROI bölgelerine filtre uygulanır." },
+  { n: "01", t: "Upload", d: "Drop an image or video into the studio." },
+  { n: "02", t: "Detect", d: "Faces are found with YuNet, plates with YOLOv8-ALPR." },
+  { n: "03", t: "Track", d: "In videos, faces are followed from frame to frame." },
+  { n: "04", t: "Hide", d: "Filters are applied only inside the detected boxes." },
 ];
 
 export default function HomePage() {
   return (
     <main>
       <section className="hero wrap">
-        <p className="eyebrow">Gizlilik koruma platformu</p>
-        <h1>Yüzleri ve plakaları görünmez kılın. Arka plan aynı kalsın.</h1>
+        <p className="eyebrow">Privacy protection platform</p>
+        <h1>Hide faces and license plates. Keep the background the same.</h1>
         <p className="lead">
-          DefacePriv, KVKK ve GDPR için medyadaki kimlik izlerini otomatik kapatır.
-          Tespit, takip ve bölgesel filtre tek akışta çalışır.
+          DefacePriv automatically hides identity clues in media for KVKK and GDPR.
+          Detection, tracking and region filters work in one flow.
         </p>
         <div className="hero-actions">
           <Link href="/studio" className="btn btn-primary">
-            Stüdyoyu aç
+            Open studio
           </Link>
           <Link href="/pipeline" className="btn btn-ghost">
-            İşlem hattını gör
+            See the pipeline
           </Link>
         </div>
         <div className="hero-stats">
           <div>
             <strong>2</strong>
-            <span>hedef sınıf: yüz ve plaka</span>
+            <span>target classes: faces and plates</span>
           </div>
           <div>
             <strong>3</strong>
-            <span>sansür filtresi</span>
+            <span>hiding filters</span>
           </div>
           <div>
             <strong>ROI</strong>
-            <span>yalnızca tespit edilen bölge</span>
+            <span>only the detected region</span>
           </div>
         </div>
       </section>
 
       <section className="wrap section">
         <div className="section-head">
-          <p className="eyebrow">Akış</p>
-          <h2>Dört adımda anonim çıktı</h2>
+          <p className="eyebrow">Flow</p>
+          <h2>Anonymous output in four steps</h2>
         </div>
         <div className="step-grid">
           {STEPS.map((step) => (
@@ -59,18 +59,19 @@ export default function HomePage() {
 
       <section className="wrap section split">
         <div>
-          <p className="eyebrow">Standart</p>
-          <h2>Kimlik izi kalmasın, sahne bozulmasın</h2>
+          <p className="eyebrow">Standard</p>
+          <h2>Hide identity, leave the scene intact</h2>
           <p className="lead">
-            Gaussian blur, adaptif mozaik ve anizotropik difüzyon yalnızca bulunan
-            kutulara uygulanır. Şiddet stüdyodan ayarlanır, sonuç önizlenir ve indirilir.
+            Gaussian blur, adaptive mosaic and anisotropic diffusion are applied only
+            to the boxes that were found. Strength is set in the studio, and the
+            result can be previewed and downloaded.
           </p>
         </div>
         <ul className="check-list">
-          <li>Statik görüntü ve video desteği</li>
-          <li>Canlı önizleme ve iş ilerlemesi</li>
-          <li>Yüz takibi için hazır panel alanı</li>
-          <li>Benchmark sayfası Kişi 1 sonuçlarına açık</li>
+          <li>Image and video support</li>
+          <li>Live preview and job progress</li>
+          <li>Face tracking status in the studio</li>
+          <li>Benchmark page for face detection tests</li>
         </ul>
       </section>
     </main>
