@@ -1,4 +1,4 @@
-"""Ortak tipler. İki kişi birlikte değiştirir."""
+"""Shared types used by detection, tracking and filtering."""
 
 from dataclasses import dataclass
 from typing import Literal

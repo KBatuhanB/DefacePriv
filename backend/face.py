@@ -1,4 +1,4 @@
-"""Person 1 — YuNet face detection."""
+"""YuNet face detection."""
 
 import threading
 from pathlib import Path
@@ -33,7 +33,7 @@ def detect_faces(
     if orig_h < 16 or orig_w < 16:
         return []
 
-    # Downscale high-res images so YuNet anchors can detect large close-up faces
+    # Shrink large images so very large close-up faces stay inside YuNet's size range.
     max_side = max(orig_h, orig_w)
     if max_side > MAX_DETECT_SIDE:
         scale = MAX_DETECT_SIDE / max_side

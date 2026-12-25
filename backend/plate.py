@@ -1,4 +1,4 @@
-"""Kişi 2 — YOLOv8-ALPR plaka tespiti."""
+"""YOLOv8 license plate detection."""
 
 from pathlib import Path
 from urllib.request import urlretrieve
@@ -46,7 +46,7 @@ def _load_model() -> YOLO:
 
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     if not MODEL_PATH.exists():
-        print("Plaka modeli indiriliyor...")
+        print("Downloading license plate model...")
         urlretrieve(MODEL_URL, MODEL_PATH)
 
     _model = YOLO(str(MODEL_PATH))

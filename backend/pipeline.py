@@ -1,7 +1,7 @@
-"""Kişi 2 — yüz, plaka ve filtreyi birleştirir.
+"""Join face detection, plate detection, tracking and filtering.
 
-Görsel: detect_faces + detect_plates -> apply_filters
-Video:  FaceTracker.update + detect_plates -> apply_filters
+Image: detect_faces + detect_plates -> apply_filters
+Video: track faces and plates across frames -> apply_filters
 """
 
 from pathlib import Path
@@ -25,12 +25,12 @@ def process_image(image: Image, params: FilterParams) -> tuple[Image, dict]:
 def process_video(src: Path, dst: Path, params: FilterParams, on_frame=None) -> dict:
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
-        raise RuntimeError("Video açılamadı.")
+        raise RuntimeError("Could not open the video.")
 
     fps = cap.get(cv2.CAP_PROP_FPS) or 25
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    # mp4 yazıcı tek sayılı boyutta kare kesebiliyor
+    # The MP4 writer can drop a row or column when the size is odd.
     width -= width % 2
     height -= height % 2
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
@@ -79,7 +79,7 @@ def process_video(src: Path, dst: Path, params: FilterParams, on_frame=None) -> 
 
 
 def _safe_faces(image: Image) -> tuple[list[Detection], bool]:
-    # Kişi 1 henüz yazmadıysa yüz listesi boş kalır, plaka yine sansürlenir
+    # If face detection is missing, keep an empty face list so plates are still hidden.
     try:
         return detect_faces(image), True
     except NotImplementedError:

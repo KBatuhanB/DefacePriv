@@ -1,24 +1,20 @@
 const MODULES = [
   {
-    owner: "Person 1",
     title: "Face detection",
     file: "backend/face.py",
     text: "YuNet returns face box coordinates. The face counter in the studio uses this module.",
   },
   {
-    owner: "Person 1",
     title: "Video tracking",
     file: "backend/tracking.py",
-    text: "Lucas-Kanade tracking keeps the face hidden when the detector misses a frame.",
+    text: "Lucas-Kanade tracking keeps faces and plates hidden when the detector misses a frame.",
   },
   {
-    owner: "Person 2",
     title: "Plate detection",
     file: "backend/plate.py",
     text: "YOLOv8-ALPR finds license plate boxes on every frame.",
   },
   {
-    owner: "Person 2",
     title: "Region filter",
     file: "backend/filters.py",
     text: "Gaussian, mosaic and anisotropic diffusion are written only inside the boxes.",
@@ -47,7 +43,6 @@ export default function PipelinePage() {
       <div className="module-grid">
         {MODULES.map((mod) => (
           <article key={mod.title} className="module-card">
-            <span className="pill">{mod.owner}</span>
             <h3>{mod.title}</h3>
             <code>{mod.file}</code>
             <p>{mod.text}</p>

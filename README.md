@@ -1,145 +1,14 @@
 # DefacePriv
 
-**DefacePriv: Automated Face and License Plate Anonymization Platform Using Spatial Filtering, Deep Detection and Object Tracking**
+Face and license plate anonymization for images and videos.
 
-KVKK ve GDPR için görüntü ve videolardaki yüzleri ve plakaları tespit edip sansürleyen sistem.
+## How to run
 
-Kişi 2 işleri yazıldı: plaka tespiti, filtreler, API ve panel. Yüz tespiti, takip ve benchmark Kişi 1’dedir. Kişi 1 için bağlantı noktaları hazır; algoritmalar henüz yazılmadı.
+You need **Python 3.11** and **Node.js 18 or newer**. The first run needs internet, because the face and plate models are downloaded automatically.
 
-## Ne yapacak
+Open **two terminals** in the project folder.
 
-1. Kullanıcı görüntü veya video yükler.
-2. Yüzler YuNet ile, plakalar YOLOv8-ALPR ile bulunur.
-3. Videoda yüzler kareler arasında takip edilir.
-4. Sadece bu bölgelere Gaussian blur, mozaik veya anizotropik difüzyon uygulanır.
-5. Kullanıcı şiddeti ayarlar, önizler, çıktıyı indirir.
-
-## Mimari
-
-Üç parça yeter:
-
-```
-frontend/     Next.js panel          (Kişi 2)
-backend/      FastAPI + işlem        (aşağıdaki dosyalar)
-models/ data/ ağırlık ve medya
-```
-
-Akış:
-
-```
-panel -> main.py -> pipeline.py
-                      |-> face.py        Kişi 1
-                      |-> tracking.py    Kişi 1 (yalnızca video)
-                      |-> plate.py       Kişi 2
-                      |-> filters.py     Kişi 2
-```
-
-Görsel: yüz + plaka bul, filtrele.  
-Video: her karede yüzü takip et, plakayı yeniden bul, filtrele.
-
-## Klasörler
-
-```
-DefacePriv/
-  README.md
-  backend/
-    common.py        ortak kutu tipi
-    face.py          Kişi 1
-    tracking.py      Kişi 1
-    benchmark.py     Kişi 1
-    plate.py         Kişi 2
-    filters.py       Kişi 2
-    pipeline.py      Kişi 2
-    main.py          Kişi 2
-    requirements.txt
-  frontend/          Kişi 2
-  models/            YuNet ve YOLO ağırlıkları (repoya konmaz)
-  data/
-    uploads/
-    outputs/
-```
-
-## Kim nereye yazar
-
-Aynı dosyaya iki kişi yazmaz.
-
-| Kişi | Dosyalar |
-|------|----------|
-| Kişi 1 | `backend/face.py`, `backend/tracking.py`, `backend/benchmark.py` |
-| Kişi 2 | `backend/plate.py`, `backend/filters.py`, `backend/pipeline.py`, `backend/main.py`, `frontend/` |
-| Ortak | `backend/common.py` — yalnızca birlikte değiştirilir |
-
-Kişi 2, Kişi 1 kodunu sadece import eder:
-
-```python
-from face import detect_faces
-from tracking import FaceTracker
-```
-
-## Ortak tip
-
-```python
-Detection: x, y, w, h, score, label   # label = "face" veya "plate"
-FilterParams: method, strength        # method = gaussian | mosaic | anisotropic
-```
-
-Kişi 1 sağlar:
-
-- `detect_faces(image) -> list[Detection]`
-- `FaceTracker.update(frame, detections) -> list[Detection]`
-- `benchmark.py` ayrı çalışır, web'e bağlanmaz
-
-## Kişi 1 için hazırlananlar
-
-Kişi 2, Kişi 1 kodunu yazmadı. Sadece bağlanacağı yerleri kurdu:
-
-- `backend/face.py` içinde `detect_faces` imzası duruyor.
-- `backend/tracking.py` içinde `FaceTracker.update` imzası duruyor.
-- `backend/benchmark.py` ayrı script olarak duruyor.
-- `pipeline.py` bu fonksiyonları çağırıyor. Şu an `NotImplementedError` gelirse yüz listesi boş kalıyor, plaka yine sansürleniyor.
-- Stüdyoda yüz sayısı, takip durumu ve tespit listesi gösteriliyor. Yüz modülü yokken “Kişi 1 bekleniyor” yazıyor.
-- `/benchmark` sayfası ışık, açı, çözünürlük, WIDER FACE kartları ve boş tablo ile hazır.
-- `GET /modules` yüz ve takip hazır mı diye bakıyor. Fonksiyonlar `NotImplementedError` atmeyi bırakınca panel otomatik “hazır” olur.
-
-Kişi 1 kendi dosyalarının içini doldurur. İmza değişmezse `pipeline.py`, `main.py` ve frontend’e dokunması gerekmez.
-
-## Kişi 1’in kalan işleri
-
-1. `backend/face.py`  
-   YuNet (veya eşdeğer yüz modeli) yükle. `detect_faces(image)` BGR görüntü alsın, `label="face"` olan `Detection` listesi dönsün. Model: `models/` altına konabilir.
-
-2. `backend/tracking.py`  
-   Lucas-Kanade optical flow veya SORT yaz. `FaceTracker.update(frame, detections)` o karenin yüzlerini alsın, takip edilmiş yüz listesi dönsün. Tespit kaçarsa önceki kutuyu taşı. Yeni videoda iç durum sıfırlanmalı; gerekirse `__init__` yeterli, pipeline her videoda yeni `FaceTracker()` açıyor.
-
-3. `backend/benchmark.py`  
-   Farklı ışık, açı ve çözünürlükte yüz tespitini ölç. WIDER FACE alt kümesi kullanılabilir. Çıktıyı `benchmarks/results/` gibi bir yere yaz. Çalıştırma: `python benchmark.py`
-
-4. Kişi 2’ye haber ver  
-   Benchmark sayfasındaki kartlar ve tablo henüz sonuç okumuyor. Ölçümler hazır olunca Kişi 2 `/benchmark` sayfasını ve `GET /modules` içindeki `benchmark` alanını bağlar.
-
-Kişi 1 şunlara dokunmaz: `plate.py`, `filters.py`, `pipeline.py`, `main.py`, `frontend/`, `common.py`.
-
-Kişi 2 sağlar:
-
-- `detect_plates(image) -> list[Detection]`
-- `apply_filters(image, boxes, params)`
-- `pipeline.py` ve FastAPI uçları
-- Next.js panel
-
-## API
-
-- `GET /modules` — yüz / takip / plaka / filtre / benchmark hazır mı
-- `POST /jobs` — dosya + `method` + `strength`, `job_id` döner
-- `GET /jobs/{id}` — durum, yüz-plaka sayısı, tespit listesi
-- `GET /jobs/{id}/preview` — son işlenmiş kare
-- `GET /jobs/{id}/original` — karşılaştırma için orijinal kare
-- `GET /jobs/{id}/download` — çıktı
-
-Video işi arka planda yürür. Kuyruk ve veritabanı yok.
-
-## Çalıştırma
-
-Backend:
+**Terminal 1 — server**
 
 ```bash
 cd backend
@@ -147,9 +16,9 @@ pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
-İlk plaka tespitinde `models/plate.pt` yoksa otomatik iner.
+Wait until you see `Uvicorn running on http://127.0.0.1:8000`.
 
-Frontend:
+**Terminal 2 — website**
 
 ```bash
 cd frontend
@@ -157,12 +26,100 @@ npm install
 npm run dev
 ```
 
-Panel: `http://localhost:3000`  
-Stüdyo: `http://localhost:3000/studio`  
-API: `http://127.0.0.1:8000`
+Then open **http://localhost:3000/studio** in the browser.
 
-## Kaynaklar
+1. Choose an image or a video.
+2. Pick a hiding method and a strength.
+3. Press **Anonymize**.
+4. Preview the result and download it.
 
-Viola & Jones (2004), Bradski (2000), Redmon et al. (2016), Lucas & Kanade (1981).  
-Veri: WIDER FACE, UFPR-ALPR, Open Images V7.  
-Araçlar: OpenCV, PyTorch, Ultralytics YOLO, YuNet, FastAPI, Next.js.
+If the page says `API offline`, the server in terminal 1 is not running.
+
+Other pages:
+
+- http://localhost:3000 — home
+- http://localhost:3000/pipeline — processing steps
+- http://localhost:3000/benchmark — face detection benchmark results
+
+## What the program does
+
+1. The user uploads an image or a video.
+2. Faces are found with YuNet. License plates are found with YOLOv8.
+3. In a video, faces and plates are tracked from frame to frame.
+4. Only the detected boxes are hidden with Gaussian blur, mosaic, or anisotropic diffusion.
+5. The user sets the strength, checks the preview, and downloads the result.
+
+## Project layout
+
+```text
+DefacePriv/
+  README.md
+  backend/
+    common.py        shared box and filter types
+    face.py          YuNet face detection
+    tracking.py      optical-flow tracking for video
+    plate.py         YOLOv8 license plate detection
+    filters.py       Gaussian, mosaic and anisotropic filters
+    pipeline.py      image and video processing
+    main.py          FastAPI server
+    benchmark.py     face detection robustness test
+    requirements.txt
+  frontend/          Next.js interface
+  benchmarks/        saved benchmark results
+  models/            model files, downloaded on first run, not stored in Git
+  data/uploads/      uploaded files
+  data/outputs/      result files
+```
+
+Image flow: detect faces and plates, then filter those boxes.  
+Video flow: detect faces, track faces, detect and track plates, then filter those boxes.
+
+## API
+
+- `GET /health` — server is running
+- `GET /modules` — face, tracking, plate, filter and benchmark status
+- `POST /jobs` — upload a file with `method` and `strength`; returns `job_id`
+- `GET /jobs/{id}` — status, counts and detected boxes
+- `GET /jobs/{id}/preview` — latest processed frame
+- `GET /jobs/{id}/original` — original frame for comparison
+- `GET /jobs/{id}/download` — download the result
+- `GET /jobs/{id}/video` — play the result video
+- `GET /benchmark` — saved benchmark results
+
+Video jobs run in the background. The interface asks for progress every 600 ms.
+
+## Benchmark
+
+`benchmarks/results/summary.json` already contains the saved results, so the benchmark page works without running the test again.
+
+To repeat the test, put the WIDER FACE images in `data/benchmark` and run:
+
+```bash
+cd backend
+python benchmark.py --dataset ../data/benchmark
+```
+
+WIDER FACE: http://shuoyang1213.me/WIDERFACE/
+
+## Individual responsibilities
+
+| Member | Responsibilities |
+|---|---|
+| Kelami Batuhan Bölükbaşı | License plate detection, hiding filters, processing pipeline, FastAPI server, web interface, plate tracking |
+| Mahmut Eren Sarıcaoğlu | Face detection, optical-flow tracking, face benchmark, video output, benchmark page |
+
+Both members are responsible for the full project and can explain every module.
+
+## Sources
+
+- Viola and Jones, 2004, face detection
+- Wu, Peng and Yu, 2023, YuNet
+- Redmon et al., 2016, YOLO
+- Lucas and Kanade, 1981, optical flow
+- Shi and Tomasi, 1994, features to track
+- Perona and Malik, 1990, anisotropic diffusion
+- Yang et al., 2016, WIDER FACE
+- OpenCV, PyTorch, Ultralytics YOLO, FastAPI, Next.js
+- YuNet model: https://github.com/opencv/opencv_zoo
+- Plate model: https://huggingface.co/joker5914/yolov8n-license-plate
+- Source code: https://github.com/KBatuhanB/DefacePriv

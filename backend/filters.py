@@ -1,7 +1,7 @@
-"""Kişi 2 — ROI üzerine gaussian / mosaic / anisotropic.
+"""Gaussian, mosaic and anisotropic filters applied only inside detected boxes.
 
-Filtreler hazır OpenCV fonksiyonu kullanmaz; pikseller elle hesaplanır.
-Sadece verilen kutular değişir, arka plan aynı kalır.
+The filters do not call OpenCV blur functions. Pixels are computed in NumPy.
+Only the given boxes change. The rest of the image stays the same.
 """
 
 import numpy as np
@@ -51,7 +51,7 @@ def _apply_method(roi: Image, params: FilterParams) -> Image:
 
 
 def _clip_box(box: Detection, width: int, height: int) -> tuple[int, int, int, int]:
-    # Kutuyu görüntü sınırları içine al
+    # Keep the box inside the image borders.
     x1 = max(0, box.x)
     y1 = max(0, box.y)
     x2 = min(width, box.x + box.w)
@@ -94,7 +94,7 @@ def _convolve_separable(roi: Image, kernel_1d: np.ndarray) -> Image:
 
 
 def _mosaic(roi: Image, strength: int) -> Image:
-    # Küçük karelerin ortalamasını alıp aynı rengi bloğa yaz (pikselleme)
+    # Average each small block and paint the whole block with that color.
     block = max(2, strength)
     out = roi.copy()
     rh, rw = roi.shape[:2]
@@ -109,11 +109,11 @@ def _mosaic(roi: Image, strength: int) -> Image:
 
 
 def _anisotropic(roi: Image, strength: int) -> Image:
-    # Perona-Malik: düz yerde yayıl, kenarda dur. Tur sayısı şiddettir.
+    # Perona-Malik: smooth flat areas and slow down at edges. Strength sets the number of rounds.
     img = roi.astype(np.float32)
     kappa = 40.0
     step = 0.25
-    # Kenar korunduğu için az turda plaka okunur kalır; şiddet tur sayısını büyütür
+    # Edges are kept, so a few rounds leave plate text readable. Strength increases the rounds.
     rounds = max(20, strength * 12)
 
     for _ in range(rounds):
@@ -127,7 +127,7 @@ def _anisotropic(roi: Image, strength: int) -> Image:
         west[:, 1:] = img[:, :-1] - img[:, 1:]
         east[:, :-1] = img[:, 1:] - img[:, :-1]
 
-        # Fark büyükse (kenar) iletim azalır
+        # A large difference means an edge, so less smoothing is applied.
         cn = np.exp(-(north / kappa) ** 2)
         cs = np.exp(-(south / kappa) ** 2)
         ce = np.exp(-(east / kappa) ** 2)

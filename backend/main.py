@@ -1,4 +1,4 @@
-"""Kişi 2 — FastAPI. Çalıştırma: uvicorn main:app --reload"""
+"""FastAPI server. Run from the backend folder: uvicorn main:app --reload"""
 
 import threading
 import uuid
@@ -30,7 +30,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Basit bellek içi iş listesi; veritabanı yok
+# Jobs are stored in memory. There is no database.
 jobs: dict[str, dict] = {}
 
 
@@ -41,7 +41,7 @@ def health() -> dict[str, str]:
 
 @app.get("/modules")
 def modules() -> dict:
-    # Panel, Kişi 1 modülleri bağlanınca otomatik "hazır" göstersin
+    # Check whether face detection and tracking can run, so the interface can show their status.
     dummy = np.zeros((48, 48, 3), dtype=np.uint8)
     face_ready = True
     track_ready = True
